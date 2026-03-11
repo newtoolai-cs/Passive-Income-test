@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>TikTok Growth Visualizer</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, sans-serif;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+    user-select: none;
+    background: #0a0a0a;
+  }
+
+  .app {
+    width: 100%;
+    height: 100%;
+    max-width: 480px;
+    margin: 0 auto;
+    background: #00dcd4;
+    background: linear-gradient(160deg, #3de8e0 0%, #00dcd4 30%, #20eadb 60%, #00d4cc 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* Subtle background pattern */
+  .app::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background:
+      radial-gradient(ellipse at 30% 20%, rgba(255,255,255,0.12) 0%, transparent 50%),
+      radial-gradient(ellipse at 70% 80%, rgba(0,0,0,0.06) 0%, transparent 50%);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* ── Profile Card ── */
+  .profile-card {
+    position: relative;
+    z-index: 20;
+    width: 88%;
+    max-width: 380px;
+    background: #1a1a2e;
+    background: linear-gradient(145deg, #1e1e32, #16162a, #1a1a2e);
+    border-radius: 22px;
+    padding: 28px 20px 22px;
+    margin-top: 40px;
+    text-align: center;
+    box-shadow:
+      0 12px 40px rgba(0, 0, 0, 0.35),
+      0 0 0 1px rgba(255, 255, 255, 0.04);
+    transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.4s;
+  }
+
+  .profile-card.switching {
+    transform: scale(0.92);
+    opacity: 0.6;
+  }
+
+  .avatar-wrapper {
+    position: relative;
+    width: 80px;
+    height: 80px;
+    margin: 0 auto 6px;
+  }
+
+  .avatar {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 32px;
+    color: #fff;
+    border: 3px solid rgba(255, 255, 255, 0.15);
+    overflow: hidden;
+    position: relative;
+  }
+
+  .avatar-initial {
+    font-weight: 700;
+    font-size: 30px;
+    text-transform: uppercase;
+  }
+
+  .verified-badge {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    width: 24px;
+    height: 24px;
+    background: #20d5ec;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2.5px solid #1a1a2e;
+    z-index: 2;
+  }
+
+  .verified-badge svg {
+    width: 13px;
+    height: 13px;
+    fill: #fff;
+  }
+
+  .username {
+    color: #ffffff;
+    font-size: 18px;
+    font-weight: 700;
+    margin: 8px 0 18px;
+    letter-spacing: 0.3px;
+  }
+
+  .stats-row {
+    display: flex;
+    justify-content: space-around;
+    align-items: flex-start;
+  }
+
+  .stat-item {
+    flex: 1;
+    text-align: center;
+  }
+
+  .stat-value {
+    color: #00e5dc;
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.2;
+    transition: color 0.3s;
+  }
+
+  .stat-value.white {
+    color: #ffffff;
+  }
+
+  .stat-label {
+    color: rgba(255, 255, 255, 0.45);
+    font-size: 12px;
+    font-weight: 500;
+    margin-top: 3px;
+    letter-spacing: 0.3px;
+  }
+
+  /* ── Floating Mini Avatar ── */
+  .mini-avatar {
+    position: absolute;
+    z-index: 15;
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    color: #fff;
+    font-weight: 700;
+    border: 2.5px solid rgba(255, 255, 255, 0.3);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25), 0 0 15px rgba(0, 220, 212, 0.3);
+    transition: background 0.5s;
+  }
+
+  /* Emoji reaction */
+  .emoji-reaction {
+    position: absolute;
+    z-index: 16;
+    font-size: 36px;
+    top: 38%;
+    left: 38%;
+    transform: translate(-50%, -50%);
+    filter: drop-shadow(0 2px 6px rgba(0,0,0,0.3));
+    animation: emoji-bounce 1.5s ease-in-out infinite;
+    display: none;
+  }
+
+  @keyframes emoji-bounce {
+    0%, 100% { transform: translate(-50%, -50%) scale(1); }
+    50% { transform: translate(-50%, -50%) scale(1.15); }
+  }
+
+  /* ── Animated X Lines (Canvas) ── */
+  .x-canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 5;
+    pointer-events: none;
+  }
+
+  /* ── Particle effects ── */
+  .particle {
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    background: #fff;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 8;
+    opacity: 0;
+    box-shadow: 0 0 6px rgba(255,255,255,0.5);
+  }
+
+  /* ── Bottom branding ── */
+  .branding {
+    position: absolute;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    opacity: 0.5;
+  }
+
+  .branding-icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .branding-text {
+    color: rgba(0, 0, 0, 0.35);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  /* Number counting animation */
+  @keyframes count-flash {
+    0% { color: #fff; }
+    50% { color: #00e5dc; }
+    100% { color: #00e5dc; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+  <!-- X Pattern Canvas -->
+  <canvas class="x-canvas" id="xCanvas"></canvas>
+
+  <!-- Profile Card -->
+  <div class="profile-card" id="profileCard">
+    <div class="avatar-wrapper">
+      <div class="avatar" id="avatar">
+        <span class="avatar-initial" id="avatarInitial">J</span>
+      </div>
+      <div class="verified-badge">
+        <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg>
+      </div>
+    </div>
+    <div class="username" id="username">Juani Fer</div>
+    <div class="stats-row">
+      <div class="stat-item">
+        <div class="stat-value white" id="followingCount">2.9K</div>
+        <div class="stat-label">Following</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value" id="followersCount">1.0M</div>
+        <div class="stat-label">Followers</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value white" id="likesCount">158.4K</div>
+        <div class="stat-label">Likes</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Emoji Reaction -->
+  <div class="emoji-reaction" id="emojiReaction">😭</div>
+
+  <!-- Mini Avatar -->
+  <div class="mini-avatar" id="miniAvatar">J</div>
+
+  <!-- Branding -->
+  <div class="branding">
+    <span class="branding-text">TikTok Growth</span>
+  </div>
+</div>
+
+<script>
+// ── Profiles Data ──
+const profiles = [
+  {
+    name: 'Juani Fer',
+    initial: 'J',
+    gradient: 'linear-gradient(135deg, #667eea, #764ba2)',
+    verified: true,
+    emoji: null,
+    following: { start: 2900, end: 3300, suffix: 'K', divisor: 1000, decimals: 1 },
+    followers: { start: 1000000, end: 1100000, suffix: 'M', divisor: 1000000, decimals: 1 },
+    likes: { start: 158400, end: 179700, suffix: 'K', divisor: 1000, decimals: 1 },
+  },
+  {
+    name: '~ahrorch4ik~',
+    initial: 'A',
+    gradient: 'linear-gradient(135deg, #2d5016, #4a7c2e)',
+    verified: true,
+    emoji: '😭',
+    following: { start: 55, end: 108, suffix: '', divisor: 1, decimals: 0 },
+    followers: { start: 24000, end: 56000, suffix: 'K', divisor: 1000, decimals: 1 },
+    likes: { start: 2000, end: 4400, suffix: 'K', divisor: 1000, decimals: 1 },
+  },
+  {
+    name: 'ALEX 2.0',
+    initial: 'A',
+    gradient: 'linear-gradient(135deg, #999, #bbb)',
+    verified: true,
+    emoji: null,
+    following: { start: 338, end: 434, suffix: '', divisor: 1, decimals: 0 },
+    followers: { start: 41200, end: 53700, suffix: 'K', divisor: 1000, decimals: 1 },
+    likes: { start: 42800, end: 55800, suffix: 'K', divisor: 1000, decimals: 1 },
+  },
+  {
+    name: 'Islom Mirzo',
+    initial: 'I',
+    gradient: 'linear-gradient(135deg, #1a237e, #3f51b5)',
+    verified: true,
+    emoji: null,
+    following: { start: 356, end: 439, suffix: '', divisor: 1, decimals: 0 },
+    followers: { start: 217800, end: 273700, suffix: 'K', divisor: 1000, decimals: 1 },
+    likes: { start: 29200, end: 36700, suffix: 'K', divisor: 1000, decimals: 1 },
+  },
+  {
+    name: 'Tik Tok uz',
+    initial: 'T',
+    gradient: 'linear-gradient(135deg, #888, #aaa)',
+    verified: false,
+    emoji: null,
+    following: { start: 108, end: 108, suffix: '', divisor: 1, decimals: 0 },
+    followers: { start: 6000, end: 10600, suffix: 'K', divisor: 1000, decimals: 1 },
+    likes: { start: 3200, end: 3200, suffix: 'K', divisor: 1000, decimals: 1 },
+  }
+];
+
+// ── DOM ──
+const app = document.getElementById('app');
+const canvas = document.getElementById('xCanvas');
+const ctx = canvas.getContext('2d');
+const profileCard = document.getElementById('profileCard');
+const avatarEl = document.getElementById('avatar');
+const avatarInitial = document.getElementById('avatarInitial');
+const usernameEl = document.getElementById('username');
+const followingEl = document.getElementById('followingCount');
+const followersEl = document.getElementById('followersCount');
+const likesEl = document.getElementById('likesCount');
+const miniAvatarEl = document.getElementById('miniAvatar');
+const emojiReaction = document.getElementById('emojiReaction');
+
+let currentProfile = 0;
+let animStartTime = 0;
+const PROFILE_DURATION = 4000;
+
+// ── Canvas Setup ──
+function resizeCanvas() {
+  const rect = app.getBoundingClientRect();
+  canvas.width = rect.width * window.devicePixelRatio;
+  canvas.height = rect.height * window.devicePixelRatio;
+  canvas.style.width = rect.width + 'px';
+  canvas.style.height = rect.height + 'px';
+  ctx.setTransform(window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+// ── Format Number ──
+function formatStat(value, cfg) {
+  const num = value / cfg.divisor;
+  if (cfg.decimals === 0) return Math.round(num) + cfg.suffix;
+  return num.toFixed(cfg.decimals) + cfg.suffix;
+}
+
+// ── Lerp ──
+function lerp(a, b, t) { return a + (b - a) * t; }
+function easeInOut(t) { return t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t; }
+
+// ── Load Profile ──
+function loadProfile(index) {
+  const p = profiles[index];
+  profileCard.classList.add('switching');
+
+  setTimeout(() => {
+    avatarEl.style.background = p.gradient;
+    avatarInitial.textContent = p.initial;
+    usernameEl.textContent = p.name;
+    miniAvatarEl.textContent = p.initial;
+    miniAvatarEl.style.background = p.gradient;
+
+    const badge = document.querySelector('.verified-badge');
+    badge.style.display = p.verified ? 'flex' : 'none';
+
+    if (p.emoji) {
+      emojiReaction.textContent = p.emoji;
+      emojiReaction.style.display = 'block';
+    } else {
+      emojiReaction.style.display = 'none';
+    }
+
+    profileCard.classList.remove('switching');
+    animStartTime = performance.now();
+  }, 350);
+}
+
+// ── Update Stats ──
+function updateStats(progress) {
+  const p = profiles[currentProfile];
+  const t = easeInOut(Math.min(progress, 1));
+
+  const following = lerp(p.following.start, p.following.end, t);
+  const followers = lerp(p.followers.start, p.followers.end, t);
+  const likes = lerp(p.likes.start, p.likes.end, t);
+
+  followingEl.textContent = formatStat(following, p.following);
+  followersEl.textContent = formatStat(followers, p.followers);
+  likesEl.textContent = formatStat(likes, p.likes);
+}
+
+// ── X Pattern Drawing ──
+function getXPoints(w, h) {
+  const cardBottom = 260;
+  const bottom = h - 30;
+  const centerX = w / 2;
+  const centerY = (cardBottom + bottom) / 2 + 20;
+  const spread = w * 0.48;
+  const vHeight = (bottom - cardBottom) * 0.42;
+
+  // Left V: goes from top-left down to center, then back to bottom-left
+  // Right V: goes from top-right down to center, then back to bottom-right
+  return {
+    leftV: [
+      { x: centerX - spread, y: centerY - vHeight },
+      { x: centerX - 10, y: centerY + vHeight * 0.2 },
+      { x: centerX - spread, y: centerY + vHeight + 20 }
+    ],
+    rightV: [
+      { x: centerX + spread, y: centerY - vHeight },
+      { x: centerX + 10, y: centerY + vHeight * 0.2 },
+      { x: centerX + spread, y: centerY + vHeight + 20 }
+    ],
+    centerX,
+    centerY
+  };
+}
+
+function drawVShape(points, glowProgress, baseColor, glowColor) {
+  // Draw the base V lines
+  ctx.beginPath();
+  ctx.moveTo(points[0].x, points[0].y);
+  ctx.lineTo(points[1].x, points[1].y);
+  ctx.lineTo(points[2].x, points[2].y);
+  ctx.strokeStyle = baseColor;
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+
+  // Draw glow overlay
+  ctx.beginPath();
+  ctx.moveTo(points[0].x, points[0].y);
+  ctx.lineTo(points[1].x, points[1].y);
+  ctx.lineTo(points[2].x, points[2].y);
+  ctx.strokeStyle = glowColor;
+  ctx.lineWidth = 6;
+  ctx.globalAlpha = 0.3;
+  ctx.filter = 'blur(4px)';
+  ctx.stroke();
+  ctx.filter = 'none';
+  ctx.globalAlpha = 1;
+
+  // Traveling light dot
+  const totalLen = getPathLength(points);
+  const dotPos = glowProgress * totalLen;
+  const pt = getPointAtLength(points, dotPos);
+
+  // Glow around dot
+  const grad = ctx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, 25);
+  grad.addColorStop(0, 'rgba(255, 255, 255, 0.9)');
+  grad.addColorStop(0.3, 'rgba(150, 240, 255, 0.4)');
+  grad.addColorStop(1, 'rgba(150, 240, 255, 0)');
+  ctx.beginPath();
+  ctx.arc(pt.x, pt.y, 25, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // White dot
+  ctx.beginPath();
+  ctx.arc(pt.x, pt.y, 5, 0, Math.PI * 2);
+  ctx.fillStyle = '#fff';
+  ctx.shadowColor = '#fff';
+  ctx.shadowBlur = 12;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+function getPathLength(points) {
+  let len = 0;
+  for (let i = 1; i < points.length; i++) {
+    const dx = points[i].x - points[i - 1].x;
+    const dy = points[i].y - points[i - 1].y;
+    len += Math.sqrt(dx * dx + dy * dy);
+  }
+  return len;
+}
+
+function getPointAtLength(points, targetLen) {
+  let len = 0;
+  for (let i = 1; i < points.length; i++) {
+    const dx = points[i].x - points[i - 1].x;
+    const dy = points[i].y - points[i - 1].y;
+    const segLen = Math.sqrt(dx * dx + dy * dy);
+    if (len + segLen >= targetLen) {
+      const t = (targetLen - len) / segLen;
+      return {
+        x: points[i - 1].x + dx * t,
+        y: points[i - 1].y + dy * t
+      };
+    }
+    len += segLen;
+  }
+  return points[points.length - 1];
+}
+
+// ── Mini Avatar Movement ──
+let miniAvatarAngle = 0;
+
+function updateMiniAvatar(time) {
+  const rect = app.getBoundingClientRect();
+  const cx = rect.width / 2;
+  const cy = rect.height * 0.52;
+
+  miniAvatarAngle += 0.008;
+  const radiusX = 30;
+  const radiusY = 50;
+  const x = cx + Math.sin(miniAvatarAngle * 1.3) * radiusX - 25;
+  const y = cy + Math.sin(miniAvatarAngle * 0.9) * radiusY - 25;
+
+  miniAvatarEl.style.left = x + 'px';
+  miniAvatarEl.style.top = y + 'px';
+}
+
+// ── Main Animation Loop ──
+let lastTime = 0;
+let dotProgress1 = 0;
+let dotProgress2 = 0.5;
+
+function animate(time) {
+  const rect = app.getBoundingClientRect();
+  const w = rect.width;
+  const h = rect.height;
+
+  // Clear canvas
+  ctx.clearRect(0, 0, w, h);
+
+  // Get X pattern points
+  const xp = getXPoints(w, h);
+
+  // Animate dot progress
+  dotProgress1 = (dotProgress1 + 0.004) % 1;
+  dotProgress2 = (dotProgress2 + 0.0035) % 1;
+
+  // Draw left V (blue tint)
+  drawVShape(
+    xp.leftV,
+    dotProgress1,
+    'rgba(80, 160, 255, 0.5)',
+    'rgba(100, 180, 255, 0.6)'
+  );
+
+  // Draw right V (cyan tint)
+  drawVShape(
+    xp.rightV,
+    dotProgress2,
+    'rgba(0, 200, 220, 0.5)',
+    'rgba(80, 220, 255, 0.6)'
+  );
+
+  // Update stats counting
+  const elapsed = time - animStartTime;
+  const progress = Math.min(elapsed / PROFILE_DURATION, 1);
+  updateStats(progress);
+
+  // Update mini avatar position
+  updateMiniAvatar(time);
+
+  // Switch profile when done
+  if (elapsed > PROFILE_DURATION + 500) {
+    currentProfile = (currentProfile + 1) % profiles.length;
+    loadProfile(currentProfile);
+  }
+
+  requestAnimationFrame(animate);
+}
+
+// ── Init ──
+loadProfile(0);
+animStartTime = performance.now();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
